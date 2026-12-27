@@ -108,6 +108,27 @@ public interface SqlDialect {
      * 渲染列类型 SQL 片段（如 VARCHAR(64)、DECIMAL(10,2)）。
      */
     default String renderColumnType(ColumnModel column) {
+        if (column == null) {
+            return renderSqlType(null, 0, 0, 0);
+        }
+        if (column.getFractionalSeconds() > 0
+                && (column.getSqlType() == SqlType.DATETIME
+                || column.getSqlType() == SqlType.TIMESTAMP
+                || column.getSqlType() == SqlType.TIME)) {
+            String base;
+            switch (column.getSqlType()) {
+                case DATETIME:
+                    base = "DATETIME";
+                    break;
+                case TIMESTAMP:
+                    base = "TIMESTAMP";
+                    break;
+                default:
+                    base = "TIME";
+                    break;
+            }
+            return base + "(" + column.getFractionalSeconds() + ")";
+        }
         return renderSqlType(column.getSqlType(), column.getLength(), column.getPrecision(), column.getScale());
     }
 
@@ -275,6 +296,17 @@ public interface SqlDialect {
         StringBuilder sb = new StringBuilder();
         sb.append(quoteIdentifier(column.getColumnName())).append(' ');
         sb.append(renderColumnType(column));
+        if (column.isGenerated()) {
+            sb.append(" GENERATED ALWAYS AS (").append(column.getGeneratedExpression()).append(") ");
+            sb.append(column.isStored() ? "STORED" : "VIRTUAL");
+            if (!column.isNullable()) {
+                sb.append(" NOT NULL");
+            }
+            if (column.getComment() != null && !column.getComment().isEmpty()) {
+                sb.append(" COMMENT ").append(stringLiteral(column.getComment()));
+            }
+            return sb.toString();
+        }
         sb.append(column.isNullable() ? " NULL" : " NOT NULL");
         String defaultClause = renderDefaultClause(column);
         if (!defaultClause.isEmpty()) {

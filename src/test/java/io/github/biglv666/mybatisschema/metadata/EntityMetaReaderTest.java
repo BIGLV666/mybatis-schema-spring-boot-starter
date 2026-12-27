@@ -571,4 +571,67 @@ class EntityMetaReaderTest {
         assertFalse(pipeline.joinedErrors().contains("okDate"), pipeline.joinedErrors());
         assertFalse(pipeline.joinedErrors().contains("okTimestamp"));
     }
+
+    @Table(name = "gen_entity")
+    static class GeneratedEntity {
+        @Column(primaryKey = true, autoIncrement = true)
+        private Long id;
+        @Column(length = 64, nullable = false)
+        private String name;
+        @Column(type = SqlType.INT, nullable = false, defaultValue = "1")
+        private Integer deleted;
+        @Column(length = 64, generatedExpression = "if(deleted = 1, name, null)")
+        private String activeName;
+        @Column(type = SqlType.DATETIME, nullable = false, fractionalSeconds = 3)
+        private LocalDateTime createdAt;
+    }
+
+    @Test
+    void readsGeneratedColumnAndFractionalSeconds() {
+        TestPipeline pipeline = TestPipeline.run(GeneratedEntity.class);
+        assertTrue(pipeline.errors.isEmpty(), pipeline.joinedErrors());
+        ColumnModel activeName = pipeline.tables.get(0).getColumnByFieldName("activeName");
+        assertTrue(activeName.isGenerated());
+        assertEquals("if(deleted = 1, name, null)", activeName.getGeneratedExpression());
+        assertTrue(activeName.isStored());
+        assertEquals(64, activeName.getLength());
+        assertEquals("if(deleted = 1, name, null)", activeName.getGeneratedExpression());
+        ColumnModel createdAt = pipeline.tables.get(0).getColumnByFieldName("createdAt");
+        assertEquals(3, createdAt.getFractionalSeconds());
+    }
+
+    @Table(name = "bad_gen")
+    static class BadGeneratedEntity {
+        @Column(primaryKey = true)
+        private Long id;
+        @Column(length = 10, generatedExpression = "x", defaultValue = "1")
+        private String withDefault;
+        @Column(length = 10, generatedExpression = "x", autoIncrement = true)
+        private String withAutoIncrement;
+        @Column(length = 10, generatedExpression = "x;drop table t")
+        private String withSemicolon;
+        @Column(length = 10, fractionalSeconds = 3)
+        private String badTemporalType;
+        @Column(type = SqlType.DATETIME, fractionalSeconds = 7)
+        private LocalDateTime badFraction;
+        @Column(type = SqlType.DATETIME, fractionalSeconds = 3)
+        private LocalDateTime okTime;
+        @Column(length = 10, generatedExpression = "x", stored = false)
+        private String virtualOk;
+    }
+
+    @Test
+    void rejectsInvalidGeneratedColumnAndFractionalSeconds() {
+        TestPipeline pipeline = TestPipeline.run(BadGeneratedEntity.class);
+        assertTrue(pipeline.hasErrorContaining("生成列（generatedExpression 非空）不能同时设置默认值"));
+        assertTrue(pipeline.hasErrorContaining("生成列不能自增"));
+        assertTrue(pipeline.hasErrorContaining("generatedExpression 不能包含分号"));
+        assertTrue(pipeline.hasErrorContaining("fractionalSeconds 仅支持 DATETIME/TIMESTAMP/TIME"));
+        assertTrue(pipeline.hasErrorContaining("fractionalSeconds 必须在 0..6"));
+        assertFalse(pipeline.joinedErrors().contains("okTime"), pipeline.joinedErrors());
+        assertFalse(pipeline.joinedErrors().contains("virtualOk"), pipeline.joinedErrors());
+        ColumnModel virtualOk = pipeline.tables.get(0).getColumnByFieldName("virtualOk");
+        assertTrue(virtualOk.isGenerated());
+        assertFalse(virtualOk.isStored());
+    }
 }

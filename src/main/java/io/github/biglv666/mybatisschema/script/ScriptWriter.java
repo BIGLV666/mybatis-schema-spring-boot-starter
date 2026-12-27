@@ -19,7 +19,7 @@ import java.util.List;
  */
 public class ScriptWriter {
 
-    public static final String STARTER_VERSION = "0.1.0";
+    public static final String STARTER_VERSION = "0.2.0";
     private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private final VersionResolver versionResolver;

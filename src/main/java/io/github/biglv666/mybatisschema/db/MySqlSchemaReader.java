@@ -113,7 +113,7 @@ public class MySqlSchemaReader implements SchemaReader {
     private Map<String, DbColumn> readColumns(Connection connection, String catalog, String tableName)
             throws SQLException {
         String sql = "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, "
-                + "COLUMN_COMMENT, ORDINAL_POSITION "
+                + "GENERATION_EXPRESSION, COLUMN_COMMENT, ORDINAL_POSITION "
                 + "FROM information_schema.COLUMNS "
                 + "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? "
                 + "ORDER BY ORDINAL_POSITION";
@@ -134,9 +134,15 @@ public class MySqlSchemaReader implements SchemaReader {
                             tableName, columnName);
                     boolean autoIncrement = extra != null
                             && extra.toLowerCase(Locale.ROOT).contains("auto_increment");
+                    String extraLower = extra == null ? "" : extra.toLowerCase(Locale.ROOT);
+                    boolean generated = extraLower.contains("virtual generated")
+                            || extraLower.contains("stored generated");
+                    boolean storedGenerated = extraLower.contains("stored generated");
+                    String generationExpression = generated ? rs.getString("GENERATION_EXPRESSION") : null;
                     DbColumn column = new DbColumn(columnName, type.sqlType, type.length, type.precision, type.scale,
                             nullable, autoIncrement, parsedDefault.literal, parsedDefault.expression,
-                            comment == null ? "" : comment, columnType == null ? "" : columnType);
+                            comment == null ? "" : comment, columnType == null ? "" : columnType,
+                            generated, generationExpression, storedGenerated);
                     columns.put(columnName, column);
                 }
             }
@@ -406,11 +412,14 @@ public class MySqlSchemaReader implements SchemaReader {
             case "date":
                 return new ParsedType(SqlType.DATE, 0, 0, 0, original);
             case "time":
-                return new ParsedType(SqlType.TIME, 0, 0, 0, original);
+                return new ParsedType(SqlType.TIME, 0, parseFractionalSeconds(args, original, tableName, columnName),
+                        0, original);
             case "datetime":
-                return new ParsedType(SqlType.DATETIME, 0, 0, 0, original);
+                return new ParsedType(SqlType.DATETIME, 0,
+                        parseFractionalSeconds(args, original, tableName, columnName), 0, original);
             case "timestamp":
-                return new ParsedType(SqlType.TIMESTAMP, 0, 0, 0, original);
+                return new ParsedType(SqlType.TIMESTAMP, 0,
+                        parseFractionalSeconds(args, original, tableName, columnName), 0, original);
             default:
                 throw unsupportedType(original, tableName, columnName);
         }
@@ -490,6 +499,17 @@ public class MySqlSchemaReader implements SchemaReader {
     private static int parsePositiveInt(String text, String rawType, String tableName, String columnName) {
         int value = parseNonNegativeInt(text, rawType, tableName, columnName);
         if (value <= 0) {
+            throw unsupportedType(rawType, tableName, columnName);
+        }
+        return value;
+    }
+
+    private static int parseFractionalSeconds(String args, String rawType, String tableName, String columnName) {
+        if (args == null || args.isBlank()) {
+            return 0;
+        }
+        int value = parseNonNegativeInt(args.trim(), rawType, tableName, columnName);
+        if (value > 6) {
             throw unsupportedType(rawType, tableName, columnName);
         }
         return value;

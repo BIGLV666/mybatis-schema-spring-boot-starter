@@ -426,6 +426,11 @@ public class DataValidator {
             }
             Map<String, Boolean> rowAutoPresence = new HashMap<>();
             for (ColumnModel column : columns) {
+                if (column.isGenerated()) {
+                    // 生成列由数据库按表达式计算，不读取实体值、不参与 INSERT。
+                    cells.put(column.getColumnName(), RowValue.nullValue());
+                    continue;
+                }
                 Object raw;
                 try {
                     raw = column.readValue(row);
@@ -469,6 +474,9 @@ public class DataValidator {
 
         List<ColumnModel> insertColumns = new ArrayList<>();
         for (ColumnModel column : columns) {
+            if (column.isGenerated()) {
+                continue;
+            }
             if (column.isAutoIncrement()) {
                 boolean anyNonNull = false;
                 for (Map<String, RowValue> cells : state.fullCells) {
@@ -633,6 +641,10 @@ public class DataValidator {
                 }
                 List<ColumnModel> columns = index.getColumns();
                 if (columns == null || columns.isEmpty()) {
+                    continue;
+                }
+                if (containsGeneratedColumn(columns)) {
+                    // 生成列值由数据库计算，批内无法推导，交由执行阶段数据库唯一约束兜底。
                     continue;
                 }
                 String indexName = index.getName() == null || index.getName().isEmpty()
@@ -950,6 +962,10 @@ public class DataValidator {
                 if (columns == null || columns.isEmpty()) {
                     continue;
                 }
+                if (containsGeneratedColumn(columns)) {
+                    // 生成列不参与 INSERT，无法按声明值预检数据库冲突；执行时由唯一索引兜底。
+                    continue;
+                }
                 String indexName = index.getName() == null || index.getName().isEmpty()
                         ? null : index.getName();
                 String indexDesc = indexName != null ? indexName : "(" + joinFieldNames(columns) + ")";
@@ -1113,6 +1129,15 @@ public class DataValidator {
     // ------------------------------------------------------------------
     // 格式化辅助
     // ------------------------------------------------------------------
+
+    private static boolean containsGeneratedColumn(List<ColumnModel> columns) {
+        for (ColumnModel column : columns) {
+            if (column != null && column.isGenerated()) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static Map<String, List<DefState>> groupByTableName(List<DefState> states) {
         Map<String, List<DefState>> groups = new LinkedHashMap<>();

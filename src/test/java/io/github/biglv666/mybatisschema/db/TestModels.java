@@ -60,6 +60,10 @@ public final class TestModels {
         private String defaultValue;
         private DefaultExpression defaultValueExpression = DefaultExpression.NONE;
         private String comment = "";
+        private boolean generated;
+        private String generatedExpression;
+        private boolean stored = true;
+        private int fractionalSeconds;
 
         private ColumnBuilder(String name, SqlType type) {
             this.name = name;
@@ -131,9 +135,26 @@ public final class TestModels {
             return this;
         }
 
+        public ColumnBuilder generated(String expression) {
+            this.generated = expression != null && !expression.trim().isEmpty();
+            this.generatedExpression = expression;
+            return this;
+        }
+
+        public ColumnBuilder stored(boolean value) {
+            this.stored = value;
+            return this;
+        }
+
+        public ColumnBuilder fractionalSeconds(int value) {
+            this.fractionalSeconds = value;
+            return this;
+        }
+
         public ColumnModel build() {
             return new ColumnModel(null, name, name, null, type, length, precision, scale,
-                    nullable, primaryKey, autoIncrement, defaultValue, defaultValueExpression, comment);
+                    nullable, primaryKey, autoIncrement, defaultValue, defaultValueExpression, comment,
+                    generated, generatedExpression, stored, fractionalSeconds);
         }
     }
 

@@ -38,9 +38,9 @@ class MySqlSchemaReaderParsingTest {
         assertType("mediumtext", SqlType.MEDIUMTEXT, 0, 0, 0);
         assertType("longtext", SqlType.LONGTEXT, 0, 0, 0);
         assertType("date", SqlType.DATE, 0, 0, 0);
-        assertType("time(3)", SqlType.TIME, 0, 0, 0);
-        assertType("datetime(3)", SqlType.DATETIME, 0, 0, 0);
-        assertType("timestamp(6)", SqlType.TIMESTAMP, 0, 0, 0);
+        assertType("time(3)", SqlType.TIME, 0, 3, 0);
+        assertType("datetime(3)", SqlType.DATETIME, 0, 3, 0);
+        assertType("timestamp(6)", SqlType.TIMESTAMP, 0, 6, 0);
         assertType("binary(4)", SqlType.BINARY, 4, 0, 0);
         assertType("varbinary(16)", SqlType.VARBINARY, 16, 0, 0);
         assertType("blob", SqlType.BLOB, 0, 0, 0);
@@ -62,6 +62,21 @@ class MySqlSchemaReaderParsingTest {
                 () -> MySqlSchemaReader.parseMySqlType("varchar", "t", "c"));
         assertThrows(MybatisSchemaException.class,
                 () -> MySqlSchemaReader.parseMySqlType(null, "t", "c"));
+        assertThrows(MybatisSchemaException.class,
+                () -> MySqlSchemaReader.parseMySqlType("datetime(9)", "t", "c"));
+    }
+
+    @Test
+    void 归一化生成列表达式兼容MySQL回写格式() {
+        assertEquals(SchemaDiffer.normalizeGeneratedExpression("if(deleted = 1, name, null)"),
+                SchemaDiffer.normalizeGeneratedExpression("if((`deleted` = 1),`name`,NULL)"));
+        String model = "if(deleted = 1 and account_level = 'GROUP', group_id, null)";
+        String db = "if(((`deleted` = 1) and (`account_level` = _latin1\\'GROUP\\')),`group_id`,NULL)";
+        assertEquals(SchemaDiffer.normalizeGeneratedExpression(model),
+                SchemaDiffer.normalizeGeneratedExpression(db));
+        assertTrue(!SchemaDiffer.normalizeGeneratedExpression(model)
+                .equals(SchemaDiffer.normalizeGeneratedExpression(
+                        "if(deleted = 1 and account_level = 'TENANT', group_id, null)")));
     }
 
     @Test

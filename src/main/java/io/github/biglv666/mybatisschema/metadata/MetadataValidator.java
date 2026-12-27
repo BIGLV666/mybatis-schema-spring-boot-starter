@@ -235,6 +235,10 @@ public class MetadataValidator {
                 errors.add(fkPrefix + "自增列 '" + sourceColumn.getColumnName()
                         + "' 不能作为外键；请移除 @ForeignKey 或取消 autoIncrement");
             }
+            if (sourceColumn.isGenerated()) {
+                errors.add(fkPrefix + "生成列 '" + sourceColumn.getColumnName()
+                        + "' 不能作为外键；请移除 @ForeignKey 或改为普通列");
+            }
             ReferentialAction onDelete = foreignKey.getOnDelete();
             ReferentialAction onUpdate = foreignKey.getOnUpdate();
             if ((onDelete == ReferentialAction.SET_NULL || onUpdate == ReferentialAction.SET_NULL)
@@ -326,6 +330,10 @@ public class MetadataValidator {
                                           TableModel targetTable, ColumnModel targetColumn,
                                           String fkPrefix, List<String> errors) {
         boolean targetIsKey = targetColumn.isPrimaryKey() || targetTable.isColumnUnique(targetColumn);
+        if (targetColumn.isGenerated()) {
+            errors.add(fkPrefix + "目标列 '" + targetTable.getTableName() + "." + targetColumn.getColumnName()
+                    + "' 是生成列，不能作为外键目标；请改用普通主键/唯一列");
+        }
         if (!targetIsKey) {
             errors.add(fkPrefix + "目标列 '" + targetTable.getTableName() + "." + targetColumn.getColumnName()
                     + "'（字段 " + targetColumn.getFieldName()

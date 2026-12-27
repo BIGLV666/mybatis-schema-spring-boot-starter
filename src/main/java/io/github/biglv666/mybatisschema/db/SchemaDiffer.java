@@ -444,6 +444,13 @@ public class SchemaDiffer {
                     return false;
                 }
                 break;
+            case DATETIME:
+            case TIMESTAMP:
+            case TIME:
+                if (dialect.isMySql() && model.getFractionalSeconds() != db.getPrecision()) {
+                    return false;
+                }
+                break;
             default:
                 break;
         }
@@ -453,7 +460,19 @@ public class SchemaDiffer {
         if (model.isAutoIncrement() != db.isAutoIncrement()) {
             return false;
         }
-        if (!defaultEquals(model, db, modelType, dialect)) {
+        if (model.isGenerated() != db.isGenerated()) {
+            return false;
+        }
+        if (model.isGenerated()) {
+            if (model.isStored() != db.isStoredGenerated()) {
+                return false;
+            }
+            String modelExpr = normalizeGeneratedExpression(model.getGeneratedExpression());
+            String dbExpr = normalizeGeneratedExpression(db.getGenerationExpression());
+            if (!modelExpr.equals(dbExpr)) {
+                return false;
+            }
+        } else if (!defaultEquals(model, db, modelType, dialect)) {
             return false;
         }
         if (syncComments) {
@@ -464,6 +483,23 @@ public class SchemaDiffer {
             }
         }
         return true;
+    }
+
+    /**
+     * 归一化 MySQL 生成列表达式用于比较：MySQL 会回写反引号、补括号、把字符串字面量改写为
+     * {@code _latin1'...'} 形式。这里忽略大小写、空白、反引号、括号及字符集前缀差异。
+     */
+    static String normalizeGeneratedExpression(String expression) {
+        if (expression == null) {
+            return "";
+        }
+        String normalized = expression.trim().toLowerCase(Locale.ROOT);
+        normalized = normalized.replace("\\'", "'");
+        normalized = normalized.replace("`", "");
+        normalized = normalized.replaceAll("\\s+", "");
+        normalized = normalized.replace("(", "").replace(")", "");
+        normalized = normalized.replaceAll("_[a-z0-9]+'", "'");
+        return normalized;
     }
 
     private boolean defaultEquals(ColumnModel model,
@@ -608,13 +644,21 @@ public class SchemaDiffer {
     private String columnSummary(ColumnModel column, SqlDialect dialect) {
         StringBuilder sb = new StringBuilder();
         sb.append(column.getColumnName()).append(' ').append(dialect.renderColumnType(column));
-        sb.append(column.isNullable() ? " NULL" : " NOT NULL");
-        String defaultClause = dialect.renderDefaultClause(column);
-        if (!defaultClause.isEmpty()) {
-            sb.append(' ').append(defaultClause);
-        }
-        if (column.isAutoIncrement()) {
-            sb.append(" AUTO_INCREMENT");
+        if (column.isGenerated()) {
+            sb.append(" GENERATED ALWAYS AS (").append(column.getGeneratedExpression()).append(") ")
+                    .append(column.isStored() ? "STORED" : "VIRTUAL");
+            if (!column.isNullable()) {
+                sb.append(" NOT NULL");
+            }
+        } else {
+            sb.append(column.isNullable() ? " NULL" : " NOT NULL");
+            String defaultClause = dialect.renderDefaultClause(column);
+            if (!defaultClause.isEmpty()) {
+                sb.append(' ').append(defaultClause);
+            }
+            if (column.isAutoIncrement()) {
+                sb.append(" AUTO_INCREMENT");
+            }
         }
         if (column.getComment() != null && !column.getComment().isEmpty()) {
             sb.append(" COMMENT ").append(dialect.stringLiteral(column.getComment()));

@@ -91,6 +91,26 @@ class MySqlDialectTest {
                 TestModels.col("f", SqlType.FLOAT).build()));
         assertEquals("`f` DOUBLE NULL", dialect.renderColumnDefinition(
                 TestModels.col("f", SqlType.DOUBLE).build()));
+        assertEquals("`active_name` VARCHAR(128) GENERATED ALWAYS AS (if(deleted = 1, name, null)) STORED",
+                dialect.renderColumnDefinition(TestModels.col("active_name", SqlType.VARCHAR).length(128)
+                        .generated("if(deleted = 1, name, null)").build()));
+        assertEquals("`active_name` VARCHAR(128) GENERATED ALWAYS AS (a + b) VIRTUAL NOT NULL COMMENT '生成'",
+                dialect.renderColumnDefinition(TestModels.col("active_name", SqlType.VARCHAR).length(128)
+                        .generated("a + b").stored(false).notNull().comment("生成").build()));
+        assertEquals("`active_tag_id` BIGINT GENERATED ALWAYS AS (if(deleted = 1, tag_id, null)) STORED",
+                dialect.renderColumnDefinition(TestModels.col("active_tag_id", SqlType.BIGINT)
+                        .generated("if(deleted = 1, tag_id, null)").build()));
+        assertEquals("`created_at` DATETIME(3) NOT NULL",
+                dialect.renderColumnDefinition(TestModels.col("created_at", SqlType.DATETIME)
+                        .notNull().fractionalSeconds(3).build()));
+        assertEquals("`created_at` DATETIME NULL",
+                dialect.renderColumnDefinition(TestModels.col("created_at", SqlType.DATETIME).build()));
+        assertEquals("`ts` TIMESTAMP(6) NULL",
+                dialect.renderColumnDefinition(TestModels.col("ts", SqlType.TIMESTAMP)
+                        .fractionalSeconds(6).build()));
+        assertEquals("`t` TIME(2) NULL",
+                dialect.renderColumnDefinition(TestModels.col("t", SqlType.TIME)
+                        .fractionalSeconds(2).build()));
         // 仅用于验证表对象渲染时列类型列表不依赖表实例
         assertEquals("id BIGINT", table.getColumns().get(0).getColumnName() + " BIGINT");
     }

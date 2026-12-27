@@ -39,6 +39,7 @@ public class MybatisSchemaProperties {
     private boolean enabled = true;
     private String mode = "validate";
     private String basePackages = "";
+    private String dataSource = "";
     private String scriptLocation = "file:src/main/resources/db/migration";
     private String historyTable = "mybatis_schema_history";
     private String namingStrategy = "snake_case";
@@ -119,6 +120,15 @@ public class MybatisSchemaProperties {
 
     public void setBasePackages(String basePackages) {
         this.basePackages = basePackages;
+    }
+
+    /** 主数据源 Bean 名称；留空时自动使用唯一的 DataSource 或唯一标有 @Primary 的 Bean。 */
+    public String getDataSource() {
+        return dataSource;
+    }
+
+    public void setDataSource(String dataSource) {
+        this.dataSource = dataSource;
     }
 
     public String getScriptLocation() {

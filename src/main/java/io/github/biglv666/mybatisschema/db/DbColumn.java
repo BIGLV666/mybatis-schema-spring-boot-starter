@@ -20,6 +20,9 @@ public class DbColumn {
     private final DefaultExpression defaultExpression;
     private final String comment;
     private final String rawType;
+    private final boolean generated;
+    private final String generationExpression;
+    private final boolean storedGenerated;
 
     public DbColumn(String name,
                     SqlType sqlType,
@@ -32,6 +35,25 @@ public class DbColumn {
                     DefaultExpression defaultExpression,
                     String comment,
                     String rawType) {
+        this(name, sqlType, length, precision, scale, nullable, autoIncrement,
+                defaultValue, defaultExpression, comment, rawType,
+                false, null, false);
+    }
+
+    public DbColumn(String name,
+                    SqlType sqlType,
+                    int length,
+                    int precision,
+                    int scale,
+                    boolean nullable,
+                    boolean autoIncrement,
+                    String defaultValue,
+                    DefaultExpression defaultExpression,
+                    String comment,
+                    String rawType,
+                    boolean generated,
+                    String generationExpression,
+                    boolean storedGenerated) {
         this.name = name;
         this.sqlType = sqlType;
         this.length = length;
@@ -43,6 +65,10 @@ public class DbColumn {
         this.defaultExpression = defaultExpression == null ? DefaultExpression.NONE : defaultExpression;
         this.comment = comment == null ? "" : comment;
         this.rawType = rawType == null ? "" : rawType;
+        this.generated = generated;
+        this.generationExpression = generationExpression == null || generationExpression.isEmpty()
+                ? null : generationExpression;
+        this.storedGenerated = storedGenerated;
     }
 
     public String getName() {
@@ -87,5 +113,17 @@ public class DbColumn {
 
     public String getRawType() {
         return rawType;
+    }
+
+    public boolean isGenerated() {
+        return generated;
+    }
+
+    public String getGenerationExpression() {
+        return generationExpression;
+    }
+
+    public boolean isStoredGenerated() {
+        return storedGenerated;
     }
 }

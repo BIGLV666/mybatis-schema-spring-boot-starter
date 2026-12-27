@@ -13,6 +13,9 @@
 ## 特性
 
 - **注解声明表结构**：`@Table`、`@Column`、`@Index`、`@Unique`、`@TableIndex`、`@ForeignKey`、`@Transient`，类型自动推断（`SqlType.AUTO`），名称默认蛇形。
+- **生成列**：`@Column(generatedExpression = "...", stored = true)` 声明 `GENERATED ALWAYS AS (...) STORED/VIRTUAL`，生成列可建普通/唯一索引；数据变更 INSERT 会自动跳过生成列。
+- **小数秒精度**：`@Column(fractionalSeconds = 3)` 渲染 `DATETIME(3)` / `TIMESTAMP(3)` / `TIME(3)`，并与 `information_schema` 精确比较。
+- **多数据源选择**：存在多个 `DataSource` Bean 时自动选择唯一 `@Primary`，也可用 `mybatis.schema.data-source` 指定 Bean 名称。
 - **启动自动建表与变更**：读取数据库真实结构，生成 `CREATE TABLE` / `ADD COLUMN` / `MODIFY COLUMN` / 索引 / 外键等增量 DDL。
 - **SQL 落盘**：生成 Flyway 兼容的 `V{n}__{描述}.sql`，文件头固定在首行写入禁止手动修改的警告块，并记录 SHA-256 校验和。
 - **三种运行模式**：`validate`（只校验）、`dry-run`（只生成 SQL 不执行）、`apply`（生成并执行）。
@@ -36,7 +39,7 @@
 <dependency>
     <groupId>io.github.biglv666</groupId>
     <artifactId>mybatis-schema-spring-boot-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
@@ -165,6 +168,7 @@ public class RoleSeedConfig {
 | `enabled` | `true` | 是否启用 starter |
 | `mode` | `validate` | `validate` / `dry-run` / `apply` |
 | `base-packages` | 主启动类所在包 | 实体扫描包，多个用逗号分隔 |
+| `data-source` | 空 | 主数据源 Bean 名称；留空时使用唯一 `DataSource` 或唯一 `@Primary` 的 `DataSource` |
 | `script-location` | `file:src/main/resources/db/migration` | SQL 落盘目录（需可写，支持 `file:` 前缀或直接路径） |
 | `history-table` | `mybatis_schema_history` | history 表名 |
 | `naming-strategy` | `snake_case` | 命名策略（当前仅 `snake_case`） |
@@ -215,6 +219,11 @@ public class RoleSeedConfig {
 
 `DefaultExpression`：`NONE`、`CURRENT_TIMESTAMP`、`CURRENT_DATE`、`CURRENT_TIME`（需与列类型匹配）。`defaultValue` 与 `defaultValueExpression` 互斥。
 
+生成列与小数秒：
+- `generatedExpression` 非空时声明生成列，`stored` 默认 `true`（`STORED`），`false` 为 `VIRTUAL`；生成列不能设置默认值、主键、自增或外键，也不参与数据变更 INSERT。
+- `fractionalSeconds`（0..6）仅用于 `DATETIME` / `TIMESTAMP` / `TIME`，为 0 时渲染不带括号的时间类型。
+- 生成列在 MySQL 中回写的表达式会补括号、反引号与字符集前缀，比对时做归一化处理；仍建议模型表达式与数据库保持一致语义。
+
 ### `@Index` / `@Unique` / `@TableIndex`
 
 - 字段级 `@Index`（普通单列索引，自动名 `idx_{表名}_{列名}`）、`@Unique`（唯一索引，自动名 `uk_{表名}_{列名}`）。
@@ -263,7 +272,7 @@ starter 不依赖 JPA API，通过反射识别 `jakarta.persistence.*` 与 `java
 - 不自动识别表/列重命名：字段改名表现为新增列 + 旧列告警；默认不删除数据库中的冗余列/索引/外键。
 - `allow-destructive=true` 会删除受管表的冗余列/索引/外键，并删除当前 schema 中所有未声明表（`history-table` 除外），请谨慎使用。
 - MySQL DDL 不支持事务回滚；apply 执行多条 DDL 中途失败时已执行语句不会回滚，history 会记录失败版本并阻止后续启动，需要人工确认数据库状态并处理失败记录。
-- v1 仅支持单列外键、单个主 `DataSource`、MySQL 8 / H2（仅测试）；不替代 Flyway/Liquibase 的全量能力。
+- 仅支持单列外键、单主 `DataSource`（多个 Bean 时需唯一 `@Primary` 或用 `data-source` 指定）、MySQL 8 / H2（仅测试）；不替代 Flyway/Liquibase 的全量能力。
 
 ## 构建与测试
 

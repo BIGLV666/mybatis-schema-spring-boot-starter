@@ -24,6 +24,10 @@ public class ColumnModel {
     private final DefaultExpression defaultValueExpression;
     private final String comment;
     private final boolean enumType;
+    private final boolean generated;
+    private final String generatedExpression;
+    private final boolean stored;
+    private final int fractionalSeconds;
 
     public ColumnModel(Field field,
                        String fieldName,
@@ -39,6 +43,29 @@ public class ColumnModel {
                        String defaultValue,
                        DefaultExpression defaultValueExpression,
                        String comment) {
+        this(field, fieldName, columnName, javaType, sqlType, length, precision, scale,
+                nullable, primaryKey, autoIncrement, defaultValue, defaultValueExpression, comment,
+                false, null, false, 0);
+    }
+
+    public ColumnModel(Field field,
+                       String fieldName,
+                       String columnName,
+                       Class<?> javaType,
+                       SqlType sqlType,
+                       int length,
+                       int precision,
+                       int scale,
+                       boolean nullable,
+                       boolean primaryKey,
+                       boolean autoIncrement,
+                       String defaultValue,
+                       DefaultExpression defaultValueExpression,
+                       String comment,
+                       boolean generated,
+                       String generatedExpression,
+                       boolean stored,
+                       int fractionalSeconds) {
         this.field = field;
         this.fieldName = fieldName;
         this.columnName = columnName;
@@ -54,6 +81,11 @@ public class ColumnModel {
         this.defaultValueExpression = defaultValueExpression == null ? DefaultExpression.NONE : defaultValueExpression;
         this.comment = comment == null ? "" : comment;
         this.enumType = javaType != null && javaType.isEnum();
+        this.generated = generated;
+        this.generatedExpression = generatedExpression == null || generatedExpression.trim().isEmpty()
+                ? null : generatedExpression.trim();
+        this.stored = stored;
+        this.fractionalSeconds = fractionalSeconds;
     }
 
     public Field getField() {
@@ -115,6 +147,26 @@ public class ColumnModel {
 
     public boolean isEnumType() {
         return enumType;
+    }
+
+    /** 是否为数据库生成列（GENERATED ALWAYS AS）。 */
+    public boolean isGenerated() {
+        return generated;
+    }
+
+    /** 生成列表达式；非生成列返回 null。 */
+    public String getGeneratedExpression() {
+        return generatedExpression;
+    }
+
+    /** 生成列是否 STORED（否则 VIRTUAL）。 */
+    public boolean isStored() {
+        return stored;
+    }
+
+    /** 时间列小数秒精度（0..6）。 */
+    public int getFractionalSeconds() {
+        return fractionalSeconds;
     }
 
     public boolean hasDefaultValue() {

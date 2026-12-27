@@ -62,7 +62,7 @@ class ScriptWriterTest {
         assertEquals("-- ============================================================", lines[0]);
         assertTrue(lines[1].contains("警告：本文件由 mybatis-schema-spring-boot-starter 自动生成，禁止手动修改"));
         assertTrue(content.contains("-- 版本: V2"));
-        assertTrue(content.contains("-- 生成器: mybatis-schema-spring-boot-starter 0.1.0"));
+        assertTrue(content.contains("-- 生成器: mybatis-schema-spring-boot-starter " + ScriptWriter.STARTER_VERSION + ""));
         assertTrue(content.contains("-- 应用: demo-app"));
         assertTrue(content.contains("--   [新增表] user (1 列)"));
         assertTrue(content.contains("CREATE TABLE `user` (`id` BIGINT NOT NULL, PRIMARY KEY (`id`));\n"));

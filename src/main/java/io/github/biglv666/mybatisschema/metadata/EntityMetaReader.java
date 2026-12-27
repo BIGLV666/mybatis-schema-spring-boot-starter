@@ -239,6 +239,26 @@ public class EntityMetaReader {
             boolean hasLiteral = attributes.defaultValue != null && !attributes.defaultValue.isEmpty();
             boolean hasExpression = attributes.defaultValueExpression != null
                     && attributes.defaultValueExpression != DefaultExpression.NONE;
+            String generatedExpression = attributes.generatedExpression == null
+                    ? "" : attributes.generatedExpression.trim();
+            boolean generated = !generatedExpression.isEmpty();
+            if (generated && generatedExpression.contains(";")) {
+                errors.add(prefix + "字段 " + field.getName() + "（@Column）：generatedExpression 不能包含分号 ';'"
+                        + "；请只填写生成列表达式本身（如 if(deleted = 1, name, null)）");
+            }
+            int fractionalSeconds = attributes.fractionalSeconds;
+            if (fractionalSeconds != 0) {
+                boolean temporal = resolvedType.sqlType == SqlType.DATETIME
+                        || resolvedType.sqlType == SqlType.TIMESTAMP
+                        || resolvedType.sqlType == SqlType.TIME;
+                if (!temporal) {
+                    errors.add(prefix + "字段 " + field.getName() + "（@Column）：fractionalSeconds 仅支持 "
+                            + "DATETIME/TIMESTAMP/TIME 列，当前列为 " + resolvedType.sqlType);
+                } else if (fractionalSeconds < 0 || fractionalSeconds > 6) {
+                    errors.add(prefix + "字段 " + field.getName()
+                            + "（@Column）：fractionalSeconds 必须在 0..6，当前为 " + fractionalSeconds);
+                }
+            }
             if (hasLiteral && hasExpression) {
                 errors.add(prefix + "字段 " + field.getName() + "（@Column）：defaultValue（字面量 '"
                         + attributes.defaultValue + "'）与 defaultValueExpression（"
@@ -260,13 +280,27 @@ public class EntityMetaReader {
                             + "；请改用匹配列类型的表达式或字面量");
                 }
             }
+            if (generated && (hasLiteral || hasExpression)) {
+                errors.add(prefix + "字段 " + field.getName()
+                        + "（@Column）：生成列（generatedExpression 非空）不能同时设置默认值"
+                        + "（defaultValue/defaultValueExpression）；请移除默认值配置");
+            }
+            if (generated && attributes.primaryKey) {
+                errors.add(prefix + "字段 " + field.getName()
+                        + "（@Column）：生成列不能作为主键（primaryKey = true）；请移除 primaryKey 或 generatedExpression");
+            }
+            if (generated && attributes.autoIncrement) {
+                errors.add(prefix + "字段 " + field.getName()
+                        + "（@Column）：生成列不能自增（autoIncrement = true）；请移除 autoIncrement 或 generatedExpression");
+            }
 
             ColumnModel column = new ColumnModel(field, field.getName(), columnName, field.getType(),
                     resolvedType.sqlType, resolvedType.length, resolvedType.precision, resolvedType.scale,
                     nullable, attributes.primaryKey, attributes.autoIncrement,
                     hasLiteral ? attributes.defaultValue : null,
                     hasExpression ? attributes.defaultValueExpression : DefaultExpression.NONE,
-                    attributes.comment);
+                    attributes.comment,
+                    generated, generated ? generatedExpression : null, attributes.stored, fractionalSeconds);
             mappings.add(new FieldMapping(field, column, attributes));
         }
     }
@@ -301,6 +335,9 @@ public class EntityMetaReader {
             attributes.defaultValue = custom.defaultValue();
             attributes.defaultValueExpression = custom.defaultValueExpression() == null
                     ? DefaultExpression.NONE : custom.defaultValueExpression();
+            attributes.generatedExpression = custom.generatedExpression();
+            attributes.stored = custom.stored();
+            attributes.fractionalSeconds = custom.fractionalSeconds();
             if (!custom.name().isEmpty()) {
                 nameValues.add(custom.name());
                 nameSources.add("自定义 @Column(name)");
@@ -320,6 +357,9 @@ public class EntityMetaReader {
         } else {
             attributes.defaultValue = "";
             attributes.defaultValueExpression = DefaultExpression.NONE;
+            attributes.generatedExpression = "";
+            attributes.stored = true;
+            attributes.fractionalSeconds = 0;
         }
         for (Annotation jpaColumn : jpaColumns) {
             String jpaName = JpaSupport.stringAttr(jpaColumn, "name", "");
@@ -810,6 +850,9 @@ public class EntityMetaReader {
         private boolean scaleExplicit = false;
         private String defaultValue = "";
         private DefaultExpression defaultValueExpression = DefaultExpression.NONE;
+        private String generatedExpression = "";
+        private boolean stored = true;
+        private int fractionalSeconds = 0;
         private final List<Integer> lengthValues = new ArrayList<>();
         private final List<String> lengthSources = new ArrayList<>();
         private final List<Integer> precisionValues = new ArrayList<>();

@@ -44,6 +44,21 @@ public @interface Column {
     /** 默认值表达式，适合 CURRENT_TIMESTAMP 等；与 defaultValue 互斥。 */
     DefaultExpression defaultValueExpression() default DefaultExpression.NONE;
 
+    /**
+     * 生成列表达式（MySQL {@code GENERATED ALWAYS AS (expr)} 中括号内的内容）。
+     * 非空时该列为数据库生成列：不允许同时设置默认值、主键或自增，也不会参与数据变更 INSERT。
+     */
+    String generatedExpression() default "";
+
+    /** 生成列存储方式：true=STORED，false=VIRTUAL；仅在 generatedExpression 非空时生效。 */
+    boolean stored() default true;
+
+    /**
+     * 时间类型（DATETIME / TIMESTAMP / TIME）的小数秒精度（0..6）。
+     * 为 0 时不带括号；例如 3 生成 {@code DATETIME(3)}。其他列类型不允许设置。
+     */
+    int fractionalSeconds() default 0;
+
     /** 列注释（中文优先）。 */
     String comment() default "";
 }

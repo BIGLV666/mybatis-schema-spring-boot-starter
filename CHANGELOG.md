@@ -2,6 +2,20 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- 多数据源支持：存在多个 `DataSource` Bean 时自动选择唯一 `@Primary`，并新增 `mybatis.schema.data-source` 指定 Bean 名称；无 `@Primary` 时给出中文错误与候选列表。
+- 生成列支持：`@Column(generatedExpression = "...")`、`stored`（默认 `STORED`，可设 `VIRTUAL`）；读取 MySQL `GENERATION_EXPRESSION`、比对时归一化表达式，DDL 渲染生成列；生成列可建索引/唯一索引，数据变更校验与批量 INSERT 自动跳过生成列。
+- 时间小数秒支持：`@Column(fractionalSeconds = 0..6)` 渲染 `DATETIME(3)` / `TIMESTAMP(3)` / `TIME(3)`，MySQL 结构读取与差异比较纳入小数秒精度。
+- 新增真实 MySQL 生成列/小数秒集成测试（`MYSQL_TEST_URL` 门控）与多数据源选择测试。
+
+### Changed
+
+- 依赖升级后的 `MySqlSchemaReader` 解析 `datetime(3)` 等类型时保留小数秒精度。
+- 校验规则补充：生成列禁止默认值、主键、自增、外键；`fractionalSeconds` 仅允许时间类型且范围 0..6。
+
 ## [0.1.0] - 2026-12-25
 
 ### Added

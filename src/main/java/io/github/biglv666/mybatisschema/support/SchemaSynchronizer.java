@@ -175,16 +175,56 @@ public class SchemaSynchronizer implements SmartInitializingSingleton {
     }
 
     private DataSource resolveDataSource() {
-        List<DataSource> sources = dataSourceProvider.orderedStream().collect(Collectors.toList());
-        if (sources.isEmpty()) {
+        String configured = properties.getDataSource() == null ? "" : properties.getDataSource().trim();
+        if (!configured.isEmpty()) {
+            if (!beanFactory.containsBean(configured)) {
+                throw new MybatisSchemaException("[初始化失败] 配置的 mybatis.schema.data-source Bean '"
+                        + configured + "' 不存在；请检查 Bean 名称或移除该配置");
+            }
+            Object bean;
+            try {
+                bean = beanFactory.getBean(configured);
+            } catch (RuntimeException ex) {
+                throw new MybatisSchemaException("[初始化失败] 获取 mybatis.schema.data-source Bean '"
+                        + configured + "' 失败：" + ex.getMessage(), ex);
+            }
+            if (!(bean instanceof DataSource)) {
+                throw new MybatisSchemaException("[初始化失败] mybatis.schema.data-source Bean '"
+                        + configured + "' 不是 DataSource 类型，实际为 "
+                        + (bean == null ? "null" : bean.getClass().getName()));
+            }
+            return (DataSource) bean;
+        }
+        String[] beanNames = beanFactory.getBeanNamesForType(DataSource.class, true, false);
+        List<String> names = new ArrayList<>();
+        for (String name : beanNames) {
+            if (name != null && !name.isEmpty()) {
+                names.add(name);
+            }
+        }
+        if (names.isEmpty()) {
             throw new MybatisSchemaException("[初始化失败] 未找到 DataSource Bean，无法执行 mybatis-schema 同步；"
                     + "请确保已配置数据源，或设置 mybatis.schema.enabled=false");
         }
-        if (sources.size() > 1) {
-            throw new MybatisSchemaException("[初始化失败] 找到多个 DataSource Bean（" + sources.size()
-                    + " 个），v1 仅支持主 DataSource；请使用 @Primary 指定主数据源，或设置 mybatis.schema.enabled=false");
+        if (names.size() == 1) {
+            return beanFactory.getBean(names.get(0), DataSource.class);
         }
-        return sources.get(0);
+        List<String> primaryNames = new ArrayList<>();
+        for (String name : names) {
+            if (beanFactory.getBeanDefinition(name).isPrimary()) {
+                primaryNames.add(name);
+            }
+        }
+        if (primaryNames.size() == 1) {
+            return beanFactory.getBean(primaryNames.get(0), DataSource.class);
+        }
+        if (primaryNames.size() > 1) {
+            throw new MybatisSchemaException("[初始化失败] 找到多个标有 @Primary 的 DataSource Bean（"
+                    + primaryNames + "），无法确定主数据源；请只保留一个 @Primary，或配置 "
+                    + "mybatis.schema.data-source 指定 Bean 名称");
+        }
+        throw new MybatisSchemaException("[初始化失败] 找到多个 DataSource Bean（" + names
+                + "）且没有 @Primary；请在主数据源上标注 @Primary，或配置 mybatis.schema.data-source 指定 Bean 名称");
     }
 
     private List<String> resolveBasePackages() {
